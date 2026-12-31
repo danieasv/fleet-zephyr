@@ -1,0 +1,21 @@
+/*
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Boards with the standard nRF91 flash layout (nrf91xx_partition.dtsi: the
+ * nRF91 DKs, the Circuit Dojo Feather): take the last 8 kB of the 32 kB
+ * settings storage for crash dumps. Settings use a few hundred bytes. Both
+ * stay in the same 32 kB SPU region, so TF-M treats them alike.
+ */
+&storage_partition {
+	reg = <0x000f8000 0x6000>;
+};
+
+&flash0 {
+	partitions {
+		coredump_partition: partition@fe000 {
+			compatible = "zephyr,mapped-partition";
+			label = "coredump-partition";
+			reg = <0x000fe000 0x2000>;
+		};
+	};
+};

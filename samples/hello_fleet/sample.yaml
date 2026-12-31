@@ -1,0 +1,17 @@
+sample:
+  name: Hello fleet
+  description: Sends a counter to fleet-server and follows its desired state
+common:
+  sysbuild: true
+  build_only: true
+  extra_args:
+    - EXTRA_CONF_FILE=overlay-ci.conf
+tests:
+  fleet.hello_fleet:
+    platform_allow:
+      - nrf9151dk/nrf9151/ns
+      - nrf9161dk/nrf9161/ns
+      - nrf9160dk/nrf9160/ns
+      - thingy91x/nrf9151/ns
+    integration_platforms:
+      - nrf9151dk/nrf9151/ns

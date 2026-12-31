@@ -1,0 +1,4 @@
+name: fleet
+build:
+  cmake: .
+  kconfig: Kconfig

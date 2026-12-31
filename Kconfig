@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: Apache-2.0
+
+menuconfig FLEET
+	bool "Fleet client (fleet-server over CoAP/DTLS)"
+	depends on NRF_MODEM_LIB
+	depends on LTE_LINK_CONTROL
+	depends on NET_SOCKETS
+	depends on SETTINGS
+	depends on ZCBOR
+	depends on COAP
+	depends on MODEM_KEY_MGMT
+	help
+	  Connects the device to a fleet-server: enrolment with a project
+	  bootstrap key, telemetry, device shadow, firmware updates, logs and
+	  crash dumps. The DTLS handshake and the keys live in the nRF91 modem.
+	  Needs NRF_MODEM_LIB, LTE_LINK_CONTROL, NET_SOCKETS, COAP, ZCBOR,
+	  MODEM_KEY_MGMT and SETTINGS with a backend such as NVS (for the
+	  device's identity): see samples/hello_fleet/prj.conf.
+
+if FLEET
+
+config FLEET_FIRMWARE_VERSION
+	string "Firmware version reported to the server"
+	default ""
+	help
+	  Empty: the application's VERSION file (APP_VERSION_STRING), which is
+	  also what sysbuild signs the MCUboot image with. Updates are only
+	  installed when their version is higher than this one.
+
+menu "Server"
+
+config FLEET_SERVER_HOST
+	string "Server host name or IP address"
+	default "fleet.example.com"
+
+config FLEET_SERVER_PORT
+	int "Server CoAP/DTLS port"
+	default 5684
+
+config FLEET_SERVER_IPV4_ONLY
+	bool "Look up the server's IPv4 address only"
+	default y
+	help
+	  Some IoT SIMs (for example 1NCE on IPv6) get a DNS64 answer the modem
+	  cannot route. Turn off if your server and network use IPv6.
+
+config FLEET_DNS_CACHE_S
+	int "How long a looked-up server address is reused (seconds)"
+	default 21600
+	help
+	  A DNS lookup costs radio time on every report otherwise. A failed
+	  handshake always looks the address up again.
+
+config FLEET_PROJECT_SLUG
+	string "Project slug"
+	help
+	  The project's short name in fleet-server (shown on its Settings page).
+
+config FLEET_BOOTSTRAP_IDENTITY
+	string "Bootstrap PSK identity"
+	help
+	  From the project's Security page. Only used until the device has
+	  enrolled; put it in an overlay file that is not committed.
+
+config FLEET_BOOTSTRAP_SECRET
+	string "Bootstrap PSK secret (64 hex characters)"
+	help
+	  From the project's Security page. Keep it out of version control.
+
+config FLEET_DEVICE_UID_PREFIX
+	string "Device UID prefix"
+	default "nrf-"
+	help
+	  The device enrols as <prefix><IMEI>, which is unique per modem.
+
+config FLEET_SEC_TAG_BOOTSTRAP
+	int "Modem security tag for the bootstrap key"
+	default 2001
+
+config FLEET_SEC_TAG_DEVICE
+	int "Modem security tag for the device's own key"
+	default 2002
+
+config FLEET_DTLS_CID
+	bool "Keep the DTLS session between requests (connection ID)"
+	default y
+	help
+	  Offers the DTLS 1.2 connection ID extension (RFC 9146). The server
+	  then finds the session even when the network's NAT gave the device a
+	  new address while it slept, so a request after a sleep needs no new
+	  handshake (about three round trips less radio time). A kept session
+	  that does not answer is replaced by a new handshake.
+
+endmenu
+
+menu "Transfers"
+
+config FLEET_COAP_TIMEOUT_MS
+	int "First CoAP retransmission timeout in milliseconds"
+	default 4000
+	help
+	  Doubles on each retry. NB-IoT round trips can take seconds.
+
+config FLEET_COAP_RETRIES
+	int "Tries per CoAP request"
+	default 3
+
+config FLEET_MAX_PAYLOAD_BYTES
+	int "Largest request or reply payload in bytes"
+	default 1024
+	help
+	  fleet-server accepts up to 1024 bytes per CoAP request.
+
+config FLEET_MAP_SIZE_BYTES
+	int "Space for one telemetry or reported-state map in bytes"
+	default 512
+	help
+	  Size of struct fleet_map's buffer; it usually lives on the stack.
+
+endmenu
+
+config FLEET_STATUS
+	bool "Boot status"
+	default y
+	help
+	  At the first connection after a start, sends a "status" record:
+	  firmware version, reset cause, boot count, modem firmware, ICCID and
+	  the PSM timers the network granted.
+
+config FLEET_OTA
+	bool "Firmware updates"
+	default y if BOOTLOADER_MCUBOOT
+	depends on BOOTLOADER_MCUBOOT
+	select DFU_TARGET
+	select DFU_TARGET_MCUBOOT
+	select IMG_MANAGER
+	select STREAM_FLASH
+	select IMG_ERASE_PROGRESSIVELY
+	help
+	  Downloads updates released on the server into the MCUboot secondary
+	  slot (CoAP Block2, several blocks in flight) and restarts into them.
+	  A new image confirms itself once it has reached the server.
+
+if FLEET_OTA
+
+config FLEET_OTA_CHECK_AT_START
+	bool "Check for an update at the first connection after a start"
+	default y
+
+config FLEET_OTA_BLOCKS_IN_FLIGHT
+	int "Block requests in flight during a download"
+	default 4
+	range 1 8
+
+endif # FLEET_OTA
+
+config FLEET_REMOTE_LOG
+	bool "Send logs to the server"
+	default y
+	depends on LOG
+	select LOG_DICTIONARY_SUPPORT
+	help
+	  A log backend keeps messages in RAM in Zephyr's dictionary format
+	  (format strings as addresses, a few bytes per line) and sends them in
+	  the next session, so logging never opens a connection by itself. The
+	  server turns them back into text with the build's log_dictionary.json,
+	  uploaded with the firmware image.
+
+if FLEET_REMOTE_LOG
+
+config FLEET_REMOTE_LOG_BUFFER_BYTES
+	int "RAM for log messages waiting to be sent in bytes"
+	default 2048
+	help
+	  When full, the oldest messages are dropped and counted.
+
+config FLEET_REMOTE_LOG_LEVEL
+	int "Level sent to the server (1 error, 2 warning, 3 info, 4 debug)"
+	default 2
+	range 0 4
+
+config FLEET_REMOTE_LOG_RAISE_S
+	int "How long a level raised from the server lasts in seconds"
+	default 86400
+	help
+	  The shadow key log_level raises the level; it falls back by itself
+	  after this long so a forgotten debug level does not use up the data
+	  allowance.
+
+endif # FLEET_REMOTE_LOG
+
+config FLEET_COREDUMP
+	bool "Upload crash dumps"
+	default y if DEBUG_COREDUMP_BACKEND_FLASH_PARTITION
+	depends on DEBUG_COREDUMP_BACKEND_FLASH_PARTITION
+	help
+	  A fatal error writes a coredump to the coredump partition. After the
+	  restart it is sent to the server in chunks and erased. With the
+	  build's zephyr.elf the server turns it into a backtrace.
+
+module = FLEET
+module-str = Fleet client
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # FLEET

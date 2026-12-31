@@ -1,0 +1,40 @@
+# West manifest: a workspace with this module, the nRF Connect SDK and the
+# Circuit Dojo board files (for the nRF9151 Feather; optional).
+#
+#   west init -m https://github.com/<owner>/fleet-zephyr --mr main fleet-ws
+#   cd fleet-ws && west update
+#
+# To use the module in your own workspace instead, add it to your manifest:
+#
+#   - name: fleet-zephyr
+#     url: https://github.com/<owner>/fleet-zephyr
+#     revision: v1.0.0
+#     path: modules/lib/fleet
+manifest:
+  self:
+    path: fleet-zephyr
+
+  remotes:
+    - name: nrfconnect
+      url-base: https://github.com/nrfconnect
+    - name: circuitdojo
+      url-base: https://github.com/circuitdojo
+
+  projects:
+    - name: nrf
+      repo-path: sdk-nrf
+      remote: nrfconnect
+      revision: v3.4.3
+      import:
+        name-blocklist:
+          - matter
+          - nrf-802154
+          - openthread
+          - homekit
+          - lvgl
+          - loramac-node
+      clone-depth: 1
+    - name: nrf9160-feather-examples-and-drivers
+      remote: circuitdojo
+      revision: 79ee909971558cbea852dd668134be6ef73adfe7
+      path: circuitdojo

@@ -1,0 +1,59 @@
+# Builds the sample for every supported board with placeholder credentials.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/nrfconnect/sdk-nrf-toolchain:v3.4.3
+    defaults:
+      run:
+        # The toolchain environment is only set up in bash sessions.
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        board:
+          - nrf9151dk/nrf9151/ns
+          - nrf9161dk/nrf9161/ns
+          - nrf9160dk/nrf9160/ns
+          - thingy91x/nrf9151/ns
+          - circuitdojo_feather_nrf9151/nrf9151/ns
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          path: fleet-zephyr
+
+      - name: Cache west modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            .west
+            bootloader
+            circuitdojo
+            modules
+            nrf
+            nrfxlib
+            test
+            tools
+            zephyr
+          key: west-${{ hashFiles('fleet-zephyr/west.yml') }}
+
+      - name: West workspace
+        run: |
+          git config --global --add safe.directory '*'
+          [ -d .west ] || west init -l fleet-zephyr
+          west update --narrow -o=--depth=1
+
+      - name: Build hello_fleet
+        run: |
+          west build --sysbuild -p -b "${{ matrix.board }}" -d build \
+            fleet-zephyr/samples/hello_fleet -- -DEXTRA_CONF_FILE=overlay-ci.conf
