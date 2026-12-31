@@ -21,9 +21,9 @@ It runs CoAP over DTLS 1.2 with pre-shared keys, inside the nRF91 modem. No key
 is stored in application flash. With a DTLS connection ID, a device that wakes
 from PSM behind a new NAT address sends right away, with no new handshake.
 
-Tested with nRF Connect SDK **v3.4.3** on the nRF9151 DK and the Circuit Dojo
-nRF9151 Feather. It also builds for the nRF9161 DK, the nRF9160 DK and the
-Thingy:91 X.
+Built with nRF Connect SDK **v3.4.3** for the nRF9151 DK, nRF9161 DK,
+nRF9160 DK, Thingy:91, Thingy:91 X and Circuit Dojo nRF9151 Feather. It has
+not yet been tested on hardware.
 
 ## Quick start
 
@@ -148,8 +148,10 @@ Crash dumps need a flash partition labelled `coredump-partition`.
 [`nrf91_coredump.dtsi`](samples/hello_fleet/nrf91_coredump.dtsi) takes 8 kB
 from the settings storage on boards with the standard nRF91 layout. Include
 it from your board overlay and set the `CONFIG_DEBUG_COREDUMP*` options as in
-[`boards/`](samples/hello_fleet/boards). On other boards, such as the
-Thingy:91 X, crash dumps stay off until you add a partition.
+[`boards/`](samples/hello_fleet/boards). On other boards crash dumps stay off
+until you add a partition. The Thingy:91 X keeps its settings in external
+flash. The Thingy:91 keeps Nordic's factory layout, so it can still be
+updated over USB, and that layout has no room for one.
 
 ## Options
 
