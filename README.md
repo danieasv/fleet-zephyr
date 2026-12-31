@@ -28,7 +28,7 @@ Thingy:91 X.
 ## Quick start
 
 ```sh
-west init -m https://github.com/<owner>/fleet-zephyr --mr main fleet-ws
+west init -m https://github.com/danieasv/fleet-zephyr --mr main fleet-ws
 cd fleet-ws && west update
 
 cd fleet-zephyr/samples/hello_fleet
@@ -47,7 +47,7 @@ Add the module to your `west.yml`:
 
 ```yaml
     - name: fleet-zephyr
-      url: https://github.com/<owner>/fleet-zephyr
+      url: https://github.com/danieasv/fleet-zephyr
       revision: main
       path: modules/lib/fleet
 ```
