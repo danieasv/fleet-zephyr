@@ -1,5 +1,5 @@
 # West manifest: a workspace with this module, the nRF Connect SDK and the
-# Circuit Dojo board files (for the nRF9151 Feather; optional).
+# Circuit Dojo board files (for the nRF9151 and nRF9160 Feathers; optional).
 #
 #   west init -m https://github.com/danieasv/fleet-zephyr --mr main fleet-ws
 #   cd fleet-ws && west update

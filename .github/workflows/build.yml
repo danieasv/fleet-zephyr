@@ -29,6 +29,7 @@ jobs:
           - thingy91x/nrf9151/ns
           - nrf7002dk/nrf5340/cpuapp/ns
           - circuitdojo_feather_nrf9151/nrf9151/ns
+          - circuitdojo_feather_nrf9160/nrf9160/ns
     steps:
       - uses: actions/checkout@v7
         with:

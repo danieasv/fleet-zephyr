@@ -22,14 +22,14 @@ It runs CoAP over DTLS 1.2 with pre-shared keys. There are two transports:
 
 | Transport | Boards | DTLS and keys |
 |---|---|---|
-| nRF91 modem (LTE-M, NB-IoT) | nRF9151 DK, nRF9161 DK, nRF9160 DK, Thingy:91, Thingy:91 X, Circuit Dojo nRF9151 Feather | In the modem. No key is stored in application flash. |
+| nRF91 modem (LTE-M, NB-IoT) | nRF9151 DK, nRF9161 DK, nRF9160 DK, Thingy:91, Thingy:91 X, Circuit Dojo nRF9151 Feather and nRF9160 Feather | In the modem. No key is stored in application flash. |
 | Zephyr IP stack (Wi-Fi, Ethernet) | nRF7002 DK | mbedTLS. Keys in TF-M protected storage. |
 
 With a DTLS connection ID, a device that comes back behind a new NAT address
 (after PSM, or a home router's UDP timeout) sends right away, with no new
 handshake.
 
-All seven boards build with nRF Connect SDK **v3.4.3**. The module has not
+All eight boards build with nRF Connect SDK **v3.4.3**. The module has not
 yet been tested on hardware.
 
 ## Quick start
