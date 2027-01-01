@@ -162,6 +162,9 @@ calls `fleet_connect()` itself.
    - `log_dictionary.json`, without which the server cannot read the build's
      logs;
    - `zephyr.elf`, without which crash dumps have no backtrace.
+
+   With `git` and `jq` installed it also sends the commits since your
+   previous `v*` tag, which the server shows with the firmware.
 4. Start a campaign in the web UI.
 
 On nRF91 boards the library can also install **modem firmware deltas**
