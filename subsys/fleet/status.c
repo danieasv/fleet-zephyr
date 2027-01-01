@@ -174,6 +174,10 @@ static void add_modem_status(struct fleet_map *m)
 		fleet_map_int(m, "psm_tau", tau);
 		fleet_map_int(m, "psm_act", active);
 	}
+	/* The modem applied (or refused) a delta at this start. */
+	if (fleet_ota_modem_result()) {
+		fleet_map_int(m, "mdfu", fleet_ota_modem_result());
+	}
 }
 
 #else

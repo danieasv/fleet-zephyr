@@ -179,6 +179,18 @@ config FLEET_OTA_BLOCKS_IN_FLIGHT
 	default 4
 	range 1 8
 
+config FLEET_OTA_MODEM
+	bool "Modem firmware delta updates"
+	default y
+	depends on FLEET_TRANSPORT_NRF91
+	depends on DFU_TARGET_MODEM_DELTA
+	help
+	  Also installs Nordic modem firmware deltas released on the server.
+	  The update check tells the server the device can (GET /f?m=1); a
+	  delta is written to the modem's own scratch area, and the modem
+	  applies it at the next start. The boot status then reports the new
+	  modem version and the modem's result ("mdfu").
+
 endif # FLEET_OTA
 
 config FLEET_REMOTE_LOG

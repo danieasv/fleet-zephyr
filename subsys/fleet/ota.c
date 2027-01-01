@@ -10,6 +10,12 @@
  * requests in flight. The new image boots in test mode and confirms itself
  * once it has reached the server (fleet_connect()); otherwise MCUboot reverts
  * it at the next restart.
+ *
+ * With CONFIG_FLEET_OTA_MODEM the server may offer a Nordic modem delta
+ * instead (kind "modem"): it goes to the modem's scratch area through
+ * dfu_target, and the modem applies it at the next start. The result of
+ * that comes from the modem library at start (fleet_ota_modem_result()) and
+ * goes to the server in the boot status.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +26,9 @@
 #include <dfu/dfu_target.h>
 #include <dfu/dfu_target_mcuboot.h>
 #include <zcbor_decode.h>
+#if defined(CONFIG_FLEET_OTA_MODEM)
+#include <modem/nrf_modem_lib.h>
+#endif
 
 #include "fleet_internal.h"
 
@@ -60,12 +69,44 @@ static int version_cmp(const char *a, const char *b)
 	return 0;
 }
 
+#if defined(CONFIG_FLEET_OTA_MODEM)
+static int modem_result;
+
+/* Called by the modem library during nrf_modem_lib_init() at start when the
+ * modem tried to apply a delta. */
+NRF_MODEM_LIB_ON_DFU_RES(fleet_modem_dfu, on_modem_dfu, NULL);
+
+static void on_modem_dfu(int dfu_res, void *ctx)
+{
+	ARG_UNUSED(ctx);
+	modem_result = dfu_res;
+}
+
+int fleet_ota_modem_result(void)
+{
+	return modem_result;
+}
+
+#define CHECK_PATH "f?m=1"
+#else
+#define CHECK_PATH "f"
+#endif
+
+static void on_dfu_event(enum dfu_target_evt_id evt)
+{
+	if (evt == DFU_TARGET_EVT_ERASE_PENDING) {
+		LOG_INF("Erasing the modem's update area, this can take a while");
+	} else if (evt == DFU_TARGET_EVT_ERASE_DONE) {
+		LOG_INF("Modem update area erased");
+	}
+}
+
 static bool key_is(const struct zcbor_string *k, const char *lit)
 {
 	return k->len == strlen(lit) && !memcmp(k->value, lit, k->len);
 }
 
-static int check(char *fw_id, size_t fw_id_len, size_t *size)
+static int check(char *fw_id, size_t fw_id_len, size_t *size, bool *modem)
 {
 	uint8_t resp[200];
 	size_t resp_len = sizeof(resp);
@@ -76,8 +117,9 @@ static int check(char *fw_id, size_t fw_id_len, size_t *size)
 	int err;
 
 	*size = 0;
+	*modem = false;
 	fw_id[0] = '\0';
-	err = fleet_coap_request("f", COAP_METHOD_GET, NULL, 0, resp, &resp_len, &code);
+	err = fleet_coap_request(CHECK_PATH, COAP_METHOD_GET, NULL, 0, resp, &resp_len, &code);
 	if (err || code != COAP_RESPONSE_CODE_CONTENT) {
 		return err ?: -EIO;
 	}
@@ -104,12 +146,21 @@ static int check(char *fw_id, size_t fw_id_len, size_t *size)
 			   val.len < fw_id_len) {
 			memcpy(fw_id, val.value, val.len);
 			fw_id[val.len] = '\0';
+		} else if (key_is(&key, "kind") && zcbor_tstr_decode(s, &val)) {
+			*modem = val.len == 5 && !memcmp(val.value, "modem", 5);
 		} else {
 			zcbor_any_skip(s, NULL);
 		}
 	}
 	if (!available || !fw_id[0]) {
 		*size = 0;
+	}
+	if (*modem) {
+		/* The server matched the delta to this modem's exact version. */
+		if (!IS_ENABLED(CONFIG_FLEET_OTA_MODEM)) {
+			*size = 0;
+		}
+		return 0;
 	}
 	/* Never go back to an older or the same version: old firmware may have
 	 * known flaws. A rollback is released as a new, higher version. */
@@ -147,20 +198,29 @@ int fleet_ota_check(void)
 	char fw_id[64];
 	char path[80];
 	struct progress prog = {0};
+	bool modem = false;
 	int64_t start;
 	int err;
 
 	fleet_lock();
 	err = fleet_connect();
-	err = err ?: check(fw_id, sizeof(fw_id), &prog.size);
+	err = err ?: check(fw_id, sizeof(fw_id), &prog.size, &modem);
 	if (err || prog.size == 0) {
 		goto out;
 	}
-	LOG_INF("Update %s available (%u bytes)", fw_id, (unsigned int)prog.size);
+	LOG_INF("%s update %s available (%u bytes)", modem ? "Modem" : "Firmware", fw_id,
+		(unsigned int)prog.size);
 	snprintf(path, sizeof(path), "f/%s", fw_id);
 
-	err = dfu_target_mcuboot_set_buf(dfu_buf, sizeof(dfu_buf));
-	err = err ?: dfu_target_init(DFU_TARGET_IMAGE_TYPE_MCUBOOT, 0, prog.size, NULL);
+	if (modem) {
+		/* Checks the size against the modem's scratch area and erases
+		 * what an earlier attempt left there. */
+		err = dfu_target_init(DFU_TARGET_IMAGE_TYPE_MODEM_DELTA, 0, prog.size, on_dfu_event);
+	} else {
+		err = dfu_target_mcuboot_set_buf(dfu_buf, sizeof(dfu_buf));
+		err = err ?: dfu_target_init(DFU_TARGET_IMAGE_TYPE_MCUBOOT, 0, prog.size,
+					     on_dfu_event);
+	}
 	if (err) {
 		LOG_ERR("DFU init failed (%d)", err);
 		goto out;
@@ -188,9 +248,11 @@ int fleet_ota_check(void)
 		LOG_ERR("Could not schedule the update (%d)", err);
 		goto out;
 	}
-	LOG_WRN("Update downloaded: %u bytes in %u s", (unsigned int)prog.received,
-		(unsigned int)((k_uptime_get() - start) / 1000));
-	fleet_reboot("Installing the update");
+	LOG_WRN("%s update downloaded: %u bytes in %u s", modem ? "Modem" : "Firmware",
+		(unsigned int)prog.received, (unsigned int)((k_uptime_get() - start) / 1000));
+	/* An app image is swapped in by MCUboot, a modem delta applied by the
+	 * modem when the modem library starts it again. */
+	fleet_reboot(modem ? "Installing the modem update" : "Installing the update");
 out:
 	fleet_unlock();
 	return err;

@@ -10,7 +10,8 @@ functions, and the device has:
 - **Device shadow**: the desired state set on the server reaches your callback,
   and the values you report back show on the server.
 - **Firmware updates**: MCUboot images are downloaded over CoAP with block
-  transfers, and an image that never reaches the server is rolled back.
+  transfers, and an image that never reaches the server is rolled back. On
+  the nRF91, modem firmware deltas too.
 - **Logs**: Zephyr's logs go to the server in dictionary format, a few bytes
   per line. The level can be raised from the server.
 - **Crash dumps**: coredumps are uploaded after the restart, and the server
@@ -162,6 +163,14 @@ calls `fleet_connect()` itself.
      logs;
    - `zephyr.elf`, without which crash dumps have no backtrace.
 4. Start a campaign in the web UI.
+
+On nRF91 boards the library can also install **modem firmware deltas**
+(`CONFIG_FLEET_OTA_MODEM`, on by default). Upload Nordic's delta file as it is
+named (`mfw_nrf91x1_update_from_2.0.4_to_2.0.5.bin`) and start a campaign with
+it. Only devices whose modem runs the delta's base version take part. The
+delta goes to the modem's own scratch area, not to MCUboot, and the modem
+applies it when the device restarts. Try a delta on a development kit before
+a fleet: Nordic publishes test deltas to a `-FOTA-TEST` version and back.
 
 On the nRF7002 DK, the 1 MB internal flash holds only the running image, so
 updates are downloaded to the DK's external flash. The layout is in

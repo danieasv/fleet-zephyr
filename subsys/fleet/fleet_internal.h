@@ -98,6 +98,14 @@ void fleet_ota_confirm(void);
 static inline void fleet_ota_confirm(void) {}
 #endif
 
+#if defined(CONFIG_FLEET_OTA_MODEM)
+/* The modem's result of applying a delta at this start
+ * (NRF_MODEM_DFU_RESULT_*), or 0 when it applied none. */
+int fleet_ota_modem_result(void);
+#else
+static inline int fleet_ota_modem_result(void) { return 0; }
+#endif
+
 #if defined(CONFIG_FLEET_REMOTE_LOG)
 void fleet_log_init(void);
 int fleet_log_flush(void);

@@ -57,7 +57,8 @@ valid for one hour). When a device enrols again, its old key stops working.
   the reported cells (`cell`, `tac`, `mcc`, `mnc`, and optionally `ncells`).
 
 The topic `status` is the boot status: build, board, reset cause and boot
-count, and on the nRF91 the modem firmware, ICCID and PSM timers.
+count, and on the nRF91 the modem firmware (`mfw`), ICCID and PSM timers, and
+after a modem update the modem's result (`mdfu`).
 
 ### `GET /s` and `PUT /s`: shadow
 
@@ -80,6 +81,16 @@ The library handles these desired keys itself:
 
 The image is an MCUboot-signed `zephyr.signed.bin`. The device installs only a
 version higher than its own.
+
+Modem firmware deltas (nRF91, `CONFIG_FLEET_OTA_MODEM`):
+- A device that can install them asks `GET /f?m=1`. Only such devices are
+  offered one: `{ available: true, kind: "modem", firmware_id: "…",
+  version: "mfw_nrf91x1_2.0.5", size: 250000 }`.
+- The server offers a delta only to a device whose modem runs the delta's
+  base version (the last `mfw` in its boot status).
+- The device writes it to the modem's scratch area (`dfu_target` modem delta),
+  restarts, and the modem applies it. The next boot status carries the modem
+  version (`mfw`) and the modem's result (`mdfu`, `NRF_MODEM_DFU_RESULT_*`).
 
 ### `POST /l`: logs
 
