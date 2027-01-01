@@ -3,13 +3,14 @@
 zephyr_library()
 zephyr_library_sources(
   fleet.c
-  session_nrf91.c
   coap.c
   map.c
   enrol.c
   shadow.c
   status.c
 )
+zephyr_library_sources_ifdef(CONFIG_FLEET_TRANSPORT_NRF91 session_nrf91.c)
+zephyr_library_sources_ifdef(CONFIG_FLEET_TRANSPORT_NATIVE session_native.c)
 zephyr_library_sources_ifdef(CONFIG_FLEET_OTA ota.c)
 zephyr_library_sources_ifdef(CONFIG_FLEET_REMOTE_LOG log_backend.c)
 zephyr_library_sources_ifdef(CONFIG_FLEET_COREDUMP coredump.c)

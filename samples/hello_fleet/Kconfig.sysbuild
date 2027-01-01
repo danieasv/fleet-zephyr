@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: Apache-2.0
+
+# NCS switches the nRF70 Wi-Fi driver on from sysbuild.
+config WIFI_NRF70
+	default y if BOARD_NRF7002DK_NRF5340_CPUAPP_NS
+
+source "share/sysbuild/Kconfig"

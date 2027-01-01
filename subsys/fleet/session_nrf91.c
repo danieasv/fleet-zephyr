@@ -10,8 +10,8 @@
  * kept between requests; a sleeping modem usually comes back from PSM behind
  * a new NAT port, and the connection ID lets the server follow it.
  *
- * Another transport (mbedTLS on a Wi-Fi or Ethernet board) would replace this
- * file and keep the functions in fleet_internal.h.
+ * session_native.c is the same thing for Zephyr's own IP stack (Wi-Fi,
+ * Ethernet); both implement the session functions in fleet_internal.h.
  */
 #include <stdio.h>
 #include <string.h>

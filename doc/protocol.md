@@ -56,8 +56,8 @@ valid for one hour). When a device enrols again, its old key stops working.
 - `loc: [lat·1e5, lon·1e5, accuracy_m]`: the server's position estimate from
   the reported cells (`cell`, `tac`, `mcc`, `mnc`, and optionally `ncells`).
 
-The topic `status` is the boot status: build, board, reset cause, boot count,
-modem firmware, ICCID and PSM timers.
+The topic `status` is the boot status: build, board, reset cause and boot
+count, and on the nRF91 the modem firmware, ICCID and PSM timers.
 
 ### `GET /s` and `PUT /s`: shadow
 

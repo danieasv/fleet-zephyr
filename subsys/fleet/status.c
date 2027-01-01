@@ -2,8 +2,9 @@
  * SPDX-License-Identifier: Apache-2.0
  *
  * Boot status (topic "status"), once per start: firmware version and build,
- * reset cause, boot count, modem firmware, ICCID and the PSM timers the
- * network granted. Also the serving-cell helper fleet_map_lte().
+ * reset cause and boot count, and on nRF91 the modem firmware, ICCID and the
+ * PSM timers the network granted. Also the link helpers fleet_map_lte() and
+ * fleet_map_wifi().
  */
 #include <stdio.h>
 #include <string.h>
@@ -11,14 +12,22 @@
 #include <zephyr/logging/log.h>
 #include <zephyr/settings/settings.h>
 #include <zephyr/drivers/hwinfo.h>
+#if defined(CONFIG_FLEET_TRANSPORT_NRF91)
 #include <modem/lte_lc.h>
 #include <nrf_modem_at.h>
+#endif
+#if defined(CONFIG_WIFI)
+#include <zephyr/net/net_if.h>
+#include <zephyr/net/wifi_mgmt.h>
+#endif
 
 #include "fleet_internal.h"
 
 LOG_MODULE_DECLARE(fleet, CONFIG_FLEET_LOG_LEVEL);
 
-/* ---- serving cell (used with or without the boot status) ------------------ */
+/* ---- link helpers (used with or without the boot status) ------------------ */
+
+#if defined(CONFIG_FLEET_TRANSPORT_NRF91)
 
 int fleet_map_lte(struct fleet_map *m)
 {
@@ -48,6 +57,27 @@ int fleet_map_lte(struct fleet_map *m)
 	fleet_map_int(m, "earfcn", p.earfcn);
 	return m->err;
 }
+
+#endif /* CONFIG_FLEET_TRANSPORT_NRF91 */
+
+#if defined(CONFIG_WIFI)
+
+int fleet_map_wifi(struct fleet_map *m)
+{
+	struct net_if *iface = net_if_get_first_wifi();
+	struct wifi_iface_status st = {0};
+
+	if (!iface || net_mgmt(NET_REQUEST_WIFI_IFACE_STATUS, iface, &st, sizeof(st)) ||
+	    st.state < WIFI_STATE_ASSOCIATED) {
+		return m->err;
+	}
+	fleet_map_int(m, "rssi", st.rssi);
+	fleet_map_int(m, "ch", st.channel);
+	fleet_map_str(m, "band", wifi_band_txt(st.band));
+	return m->err;
+}
+
+#endif /* CONFIG_WIFI */
 
 #if defined(CONFIG_FLEET_STATUS)
 
@@ -98,6 +128,8 @@ void fleet_status_init(void)
 		reset_name(reset_cause), reset_cause, boots);
 }
 
+#if defined(CONFIG_FLEET_TRANSPORT_NRF91)
+
 /* The text after `prefix` in an AT response, up to the end of the line. */
 static bool at_value(const char *cmd, const char *prefix, char *out, size_t out_len)
 {
@@ -124,14 +156,38 @@ static bool at_value(const char *cmd, const char *prefix, char *out, size_t out_
 	return n > 0;
 }
 
+/* Modem firmware, ICCID and the PSM timers the network granted. */
+static void add_modem_status(struct fleet_map *m)
+{
+	char mfw[40];
+	char iccid[24];
+	int tau = -1, active = -1;
+
+	if (at_value("AT+CGMR", NULL, mfw, sizeof(mfw))) {
+		fleet_map_str(m, "mfw", mfw);
+	}
+	if (at_value("AT%XICCID", "%XICCID:", iccid, sizeof(iccid))) {
+		fleet_map_str(m, "iccid", iccid);
+	}
+	/* Active time -1 means PSM was not granted. */
+	if (lte_lc_psm_get(&tau, &active) == 0) {
+		fleet_map_int(m, "psm_tau", tau);
+		fleet_map_int(m, "psm_act", active);
+	}
+}
+
+#else
+static void add_modem_status(struct fleet_map *m)
+{
+	ARG_UNUSED(m);
+}
+#endif /* CONFIG_FLEET_TRANSPORT_NRF91 */
+
 int fleet_status_send(void)
 {
 	static struct fleet_map m;
 	static struct fleet_map front;
 	static uint8_t buf[CONFIG_FLEET_MAP_SIZE_BYTES + 64];
-	char mfw[40];
-	char iccid[24];
-	int tau = -1, active = -1;
 	size_t len;
 	uint8_t code = 0;
 	int err;
@@ -145,17 +201,7 @@ int fleet_status_send(void)
 	fleet_map_str(&m, "reset", reset_name(reset_cause));
 	fleet_map_int(&m, "resetreas", reset_cause);
 	fleet_map_int(&m, "boots", boots);
-	if (at_value("AT+CGMR", NULL, mfw, sizeof(mfw))) {
-		fleet_map_str(&m, "mfw", mfw);
-	}
-	if (at_value("AT%XICCID", "%XICCID:", iccid, sizeof(iccid))) {
-		fleet_map_str(&m, "iccid", iccid);
-	}
-	/* What the network granted; active time -1 means PSM was not granted. */
-	if (lte_lc_psm_get(&tau, &active) == 0) {
-		fleet_map_int(&m, "psm_tau", tau);
-		fleet_map_int(&m, "psm_act", active);
-	}
+	add_modem_status(&m);
 
 	err = fleet_map_finish(&m, &front, buf, sizeof(buf), &len);
 	err = err ?: fleet_coap_request("t", COAP_METHOD_POST, buf, len, NULL, NULL, &code);

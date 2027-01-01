@@ -2,22 +2,48 @@
 
 menuconfig FLEET
 	bool "Fleet client (fleet-server over CoAP/DTLS)"
-	depends on NRF_MODEM_LIB
-	depends on LTE_LINK_CONTROL
 	depends on NET_SOCKETS
 	depends on SETTINGS
 	depends on ZCBOR
 	depends on COAP
-	depends on MODEM_KEY_MGMT
 	help
 	  Connects the device to a fleet-server: enrolment with a project
 	  bootstrap key, telemetry, device shadow, firmware updates, logs and
-	  crash dumps. The DTLS handshake and the keys live in the nRF91 modem.
-	  Needs NRF_MODEM_LIB, LTE_LINK_CONTROL, NET_SOCKETS, COAP, ZCBOR,
-	  MODEM_KEY_MGMT and SETTINGS with a backend such as NVS (for the
-	  device's identity): see samples/hello_fleet/prj.conf.
+	  crash dumps. Needs NET_SOCKETS, COAP, ZCBOR and SETTINGS with a
+	  backend such as NVS (for the device's identity), plus what the
+	  transport below needs: see samples/hello_fleet.
 
 if FLEET
+
+choice FLEET_TRANSPORT
+	prompt "Transport"
+	default FLEET_TRANSPORT_NRF91 if NRF_MODEM_LIB
+	default FLEET_TRANSPORT_NATIVE
+
+config FLEET_TRANSPORT_NRF91
+	bool "nRF91 modem (LTE-M / NB-IoT)"
+	depends on NRF_MODEM_LIB
+	depends on LTE_LINK_CONTROL
+	depends on MODEM_KEY_MGMT
+	help
+	  The DTLS handshake runs in the modem and the keys are stored there
+	  (security tags), so no secret sits in application flash. Needs
+	  NRF_MODEM_LIB, LTE_LINK_CONTROL and MODEM_KEY_MGMT.
+
+config FLEET_TRANSPORT_NATIVE
+	bool "Zephyr IP stack and mbedTLS (Wi-Fi, Ethernet)"
+	depends on NET_NATIVE
+	depends on NET_SOCKETS_SOCKOPT_TLS
+	depends on NET_SOCKETS_ENABLE_DTLS
+	help
+	  The DTLS handshake runs in mbedTLS and the keys are Zephyr TLS
+	  credentials. With TLS_CREDENTIALS_BACKEND_PROTECTED_STORAGE (TF-M)
+	  they are kept in secure storage; with the volatile backend the device
+	  key is saved with the settings subsystem, in ordinary flash. The
+	  application brings the network up (for example with the connection
+	  manager); see samples/hello_fleet/src/net_wifi.c.
+
+endchoice
 
 config FLEET_FIRMWARE_VERSION
 	string "Firmware version reported to the server"
@@ -71,14 +97,15 @@ config FLEET_DEVICE_UID_PREFIX
 	string "Device UID prefix"
 	default "nrf-"
 	help
-	  The device enrols as <prefix><IMEI>, which is unique per modem.
+	  The device enrols as <prefix><IMEI> on the nRF91 transport, and as
+	  <prefix><hardware device ID in hex> on the native one.
 
 config FLEET_SEC_TAG_BOOTSTRAP
-	int "Modem security tag for the bootstrap key"
+	int "Security tag for the bootstrap key"
 	default 2001
 
 config FLEET_SEC_TAG_DEVICE
-	int "Modem security tag for the device's own key"
+	int "Security tag for the device's own key"
 	default 2002
 
 config FLEET_DTLS_CID
@@ -124,8 +151,8 @@ config FLEET_STATUS
 	default y
 	help
 	  At the first connection after a start, sends a "status" record:
-	  firmware version, reset cause, boot count, modem firmware, ICCID and
-	  the PSM timers the network granted.
+	  firmware version, reset cause and boot count; on the nRF91 transport
+	  also the modem firmware, ICCID and the PSM timers the network granted.
 
 config FLEET_OTA
 	bool "Firmware updates"

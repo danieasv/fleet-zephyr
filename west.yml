@@ -8,7 +8,7 @@
 #
 #   - name: fleet-zephyr
 #     url: https://github.com/danieasv/fleet-zephyr
-#     revision: v1.0.0
+#     revision: main
 #     path: modules/lib/fleet
 manifest:
   self:

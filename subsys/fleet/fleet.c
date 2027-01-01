@@ -208,3 +208,12 @@ FUNC_NORETURN void fleet_reboot(const char *why)
 	sys_reboot(SYS_REBOOT_COLD);
 	CODE_UNREACHABLE;
 }
+
+#if !defined(CONFIG_FLEET_OTA)
+/* Built without firmware updates (no MCUboot): the shadow's ota request and
+ * the public call both end here. */
+int fleet_ota_check(void)
+{
+	return -ENOTSUP;
+}
+#endif

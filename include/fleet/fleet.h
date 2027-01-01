@@ -26,9 +26,9 @@
  *
  * static const struct fleet_callbacks callbacks = { .desired = on_desired };
  *
- * nrf_modem_lib_init();
- * fleet_init(&callbacks);  // before the modem goes online
- * lte_lc_connect();
+ * nrf_modem_lib_init();   // nRF91; on Wi-Fi, nothing
+ * fleet_init(&callbacks);  // nRF91: before the modem goes online
+ * lte_lc_connect();        // or bring Wi-Fi up (conn_mgr_all_if_connect())
  *
  * struct fleet_map m;
  *
@@ -107,10 +107,12 @@ struct fleet_callbacks {
 /**
  * @brief Start the library.
  *
- * Call once after nrf_modem_lib_init() and before the modem goes online
- * (lte_lc_connect()): a device that has not enrolled yet writes the bootstrap
- * key to the modem, which only accepts keys while offline. If the modem is
- * already online, it is taken offline for the write and reconnected.
+ * nRF91: call once after nrf_modem_lib_init() and before the modem goes
+ * online (lte_lc_connect()): a device that has not enrolled yet writes the
+ * bootstrap key to the modem, which only accepts keys while offline. If the
+ * modem is already online, it is taken offline for the write and reconnected.
+ *
+ * Other transports: call once at start, before or after the network is up.
  *
  * @param cb Callbacks, or NULL. Kept by reference.
  * @retval 0 Ready.
@@ -163,11 +165,17 @@ int fleet_map_bytes(struct fleet_map *m, const char *key, const void *data, size
 int fleet_map_cbor(struct fleet_map *m, const char *key, const void *cbor, size_t len);
 
 /**
- * @brief Add the serving cell: signal strength (rsrp), cell, tac, mcc, mnc,
+ * @brief Add the LTE serving cell (nRF91 transport): signal strength (rsrp), cell, tac, mcc, mnc,
  * pci, earfcn and rat. With these the server can place the device when it
  * has no GNSS fix, and answers through fleet_callbacks.cell_location.
  */
 int fleet_map_lte(struct fleet_map *m);
+
+/**
+ * @brief Add the Wi-Fi link: signal strength (rssi, dBm), channel (ch) and
+ * band. Needs CONFIG_WIFI; adds nothing while not associated.
+ */
+int fleet_map_wifi(struct fleet_map *m);
 
 /**
  * @brief Send telemetry (POST /t).
@@ -210,6 +218,7 @@ int fleet_shadow_sync(void);
  * that never does.
  *
  * @retval 0 No update.
+ * @retval -ENOTSUP Built without CONFIG_FLEET_OTA.
  * @retval -errno The check or download failed. Does not return on success.
  */
 int fleet_ota_check(void);
